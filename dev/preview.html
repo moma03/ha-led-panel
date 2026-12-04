@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>led-panel-gallery-card dev preview</title>
+<style>
+  :root, body[data-theme="light"] {
+    --primary-color: #03a9f4; --text-primary-color: #fff;
+    --primary-text-color: #212121; --secondary-text-color: #727272;
+    --divider-color: rgba(0,0,0,.12); --secondary-background-color: #e5e5e5;
+    --card-background-color: #fff; --ha-card-background: #fff; --lovelace-bg: #fafafa;
+  }
+  body[data-theme="dark"] {
+    --primary-color: #03a9f4; --text-primary-color: #fff;
+    --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b;
+    --divider-color: rgba(225,225,225,.12); --secondary-background-color: #282828;
+    --card-background-color: #1c1c1c; --ha-card-background: #1c1c1c; --lovelace-bg: #111;
+  }
+  body { margin: 0; padding: 16px; font-family: Roboto, system-ui, sans-serif; background: var(--lovelace-bg); color: var(--primary-text-color); }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; font-size: 14px; flex-wrap: wrap; }
+  .bar button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); cursor: pointer; }
+  #wrap { width: 520px; max-width: 100%; }
+  #log { margin-top: 16px; font: 12px/1.5 monospace; color: var(--secondary-text-color); white-space: pre-wrap; max-height: 140px; overflow: auto; }
+</style>
+</head>
+<body data-theme="light">
+<div class="bar">
+  <button id="theme">Toggle light/dark</button>
+  <label>Width <input id="width" type="range" min="320" max="900" value="520"></label>
+  <span>Fake hass: tap tiles, On/Off, settings (aurora and starfield have a device).</span>
+</div>
+<div id="wrap"></div>
+<div id="log"></div>
+
+<script>
+// Minimal polyfills for what HA provides (ha-card, ha-icon).
+if (!customElements.get("ha-card")) {
+  customElements.define("ha-card", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML = `<style>
+        :host { display:block; background: var(--ha-card-background, var(--card-background-color)); border-radius: 12px;
+          box-shadow: 0 1px 3px rgba(0,0,0,.2); }</style><slot></slot>`;
+    }
+  });
+}
+if (!customElements.get("ha-icon")) {
+  const P = {
+    "mdi:television": '<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 17v4"/>',
+    "mdi:stop": '<rect x="6" y="6" width="12" height="12" fill="currentColor"/>',
+    "mdi:shuffle-variant": '<path d="M16 4h4v4M4 20L20 4M20 16v4h-4M4 4l5 5M15 15l5 5"/>',
+    "mdi:cog": '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+    "mdi:tune-variant": '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M4 12h3M11 12h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="9" cy="12" r="2"/>',
+    "mdi:chevron-left": '<path d="M15 5l-7 7 7 7"/>',
+  };
+  customElements.define("ha-icon", class extends HTMLElement {
+    static get observedAttributes() { return ["icon"]; }
+    constructor() { super(); this.attachShadow({ mode: "open" }); }
+    connectedCallback() { this.render(); }
+    attributeChangedCallback() { this.render(); }
+    render() {
+      this.shadowRoot.innerHTML = `<style>:host{display:inline-flex;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}
+        svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
+        <svg viewBox="0 0 24 24">${P[this.getAttribute("icon")] || ""}</svg>`;
+    }
+  });
+}
+
+document.getElementById("theme").onclick = () => {
+  document.body.dataset.theme = document.body.dataset.theme === "dark" ? "light" : "dark";
+};
+document.getElementById("width").oninput = (e) => { document.getElementById("wrap").style.width = e.target.value + "px"; };
+const logEl = document.getElementById("log");
+const log = (...a) => { logEl.textContent = a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ") + "\n" + logEl.textContent; };
+
+// ---- fake data ----
+const P_ = (id) => `previews/${id}.webp`;
+const T = (topic, program, sub, name, img, device_id = null) => ({
+  key: sub ? `${program}/${sub}` : program, program, subprogram: sub, name, topic,
+  has_preview: !!img, preview_hash: img ? "h_" + img : null, preview_url: img ? P_(img) + "?v=1" : null, device_id,
+});
+const state = {
+  tiles: [
+    T("nature", "art_nature", "aurora", "Aurora", "aurora", "dev_aurora"),
+    T("nature", "art_nature", "caustics", "Caustics", "caustics"),
+    T("nature", "art_nature", "dunes", "Dunes", "dunes"),
+    T("nature", "art_nature", "moonlit_sea", "Moonlit sea", "moonlit_sea"),
+    T("nature", "art_nature", "fire", "Fire", "fire"),
+    T("nature", "art_nature", "rain", "Rain on glass", "rain_glass"),
+    T("patterns", "art_patterns", "halftone", "Halftone", "halftone"),
+    T("patterns", "art_patterns", "mandala", "Mandala", "mandala"),
+    T("patterns", "art_patterns", "marble", "Marble", "marble"),
+    T("patterns", "art_patterns", "stripes", "Stripes", "stripes"),
+    T("motion", "art_motion", "starfield", "Starfield", "starfield", "dev_starfield"),
+    T("motion", "art_motion", "hyperspace", "Hyperspace", "hyperspace"),
+    T("motion", "art_motion", "tunnel", "Tunnel", "tunnel"),
+    T("motion", "art_motion", "warp", "Warp", "warp"),
+    T("info", "stellwerk", null, "Stellwerk", "stellwerk"),
+    T("tools", "test_pattern", null, "Test pattern", "test_pattern"),
+    T("tools", "panel_test", null, "Panel test", null),
+    T(null, "topo", null, "Topo", "topo"),
+  ],
+  status: "RUNNING",
+  current: { program: "art_nature", subprogram: "aurora" },
+  power: true,
+};
+
+// fake device entities
+const states = {
+  "number.aurora_speed": { entity_id: "number.aurora_speed", state: "40", attributes: { friendly_name: "Aurora Speed", min: 0, max: 100, step: 5 } },
+  "select.aurora_palette": { entity_id: "select.aurora_palette", state: "green", attributes: { friendly_name: "Aurora Palette", options: ["green", "violet", "red"] } },
+  "text.aurora_caption": { entity_id: "text.aurora_caption", state: "Hello", attributes: { friendly_name: "Aurora Caption", max: 20 } },
+  "switch.aurora_stars": { entity_id: "switch.aurora_stars", state: "on", attributes: { friendly_name: "Aurora Stars" } },
+  "button.aurora_reseed": { entity_id: "button.aurora_reseed", state: "unknown", attributes: { friendly_name: "Aurora Reseed" } },
+  "sensor.aurora_fps": { entity_id: "sensor.aurora_fps", state: "30", attributes: { friendly_name: "Aurora FPS", unit_of_measurement: "fps" } },
+  "number.starfield_stars": { entity_id: "number.starfield_stars", state: "200", attributes: { friendly_name: "Starfield Stars", min: 10, max: 500, step: 10 } },
+};
+const entities = {};
+for (const id of Object.keys(states)) entities[id] = { entity_id: id, device_id: id.includes("aurora") ? "dev_aurora" : "dev_starfield" };
+const devices = { dev_aurora: { name: "Aurora" }, dev_starfield: { name: "Starfield" } };
+
+let cb = null, card = null;
+const snapshot = () => JSON.parse(JSON.stringify(state));
+const push = () => { if (cb) cb(snapshot()); };
+const setHass = () => { hass = { ...hass, states: { ...states } }; card.hass = hass; };
+
+let hass = {
+  states: { ...states }, entities, devices,
+  connection: {
+    subscribeMessage: async (callback, msg) => { log("subscribe", msg); cb = callback; setTimeout(push, 50); return () => { cb = null; log("unsubscribe"); }; },
+  },
+  callService: async (domain, service, data) => {
+    log("callService", domain + "." + service, data || {});
+    if (domain === "led_panel") {
+      if (service === "power_on") { state.status = "POWERING_ON"; state.power = true; push(); setTimeout(() => { state.status = "IDLE"; push(); }, 1500); }
+      if (service === "power_off") { state.status = "OFF"; state.power = false; state.current = { program: null, subprogram: null }; push(); }
+      if (service === "stop") { state.status = "IDLE"; push(); }
+      if (service === "start" || service === "shuffle") {
+        let t;
+        if (service === "start") t = state.tiles.find((x) => x.program === data.program && x.subprogram === (data.subprogram || null));
+        else { const pool = state.tiles.filter((x) => !data.topic || (x.topic || "other") === data.topic); t = pool[Math.floor(Math.random() * pool.length)]; }
+        state.status = "STARTING"; state.power = true; push();
+        setTimeout(() => { state.status = "RUNNING"; state.current = { program: t.program, subprogram: t.subprogram }; push(); }, 1200);
+      }
+    } else {
+      const eid = data.entity_id, st = states[eid];
+      if (st) {
+        if (service === "set_value") st.state = String(data.value);
+        if (service === "select_option") st.state = data.option;
+        if (service === "turn_on") st.state = "on";
+        if (service === "turn_off") st.state = "off";
+        setHass();
+      }
+    }
+  },
+};
+</script>
+<script src="../custom_components/led_panel/www/led-panel-gallery-card.js"></script>
+<script>
+card = document.createElement("led-panel-gallery-card");
+card.setConfig({});
+document.getElementById("wrap").appendChild(card);
+card.hass = hass;
+</script>
+</body>
+</html>

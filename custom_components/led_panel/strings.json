@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "LED Panel",
+        "description": "Connects Home Assistant to the LED Panel hub over MQTT. The hub must publish to the same broker as Home Assistant's MQTT integration.",
+        "data": {
+          "base_topic": "Base topic"
+        },
+        "data_description": {
+          "base_topic": "The hub's topic prefix (default: display)."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Only a single LED Panel instance is supported.",
+      "mqtt_required": "The MQTT integration must be set up first."
+    }
+  },
+  "services": {
+    "start": {
+      "name": "Start program",
+      "description": "Starts a program (powering the panel on first if needed).",
+      "fields": {
+        "program": {"name": "Program", "description": "Program id."},
+        "subprogram": {"name": "Subprogram", "description": "Subprogram id."}
+      }
+    },
+    "stop": {"name": "Stop", "description": "Stops the running program."},
+    "power_on": {"name": "Power on", "description": "Powers the panel on."},
+    "power_off": {"name": "Power off", "description": "Shuts the panel down."},
+    "shuffle": {
+      "name": "Shuffle",
+      "description": "Starts a random program.",
+      "fields": {
+        "topic": {"name": "Topic", "description": "Only pick from this gallery topic."}
+      }
+    }
+  }
+}

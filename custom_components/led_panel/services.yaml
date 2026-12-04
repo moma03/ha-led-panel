@@ -1,0 +1,22 @@
+start:
+  fields:
+    program:
+      required: true
+      example: art_nature
+      selector:
+        text:
+    subprogram:
+      required: false
+      example: aurora
+      selector:
+        text:
+stop:
+power_on:
+power_off:
+shuffle:
+  fields:
+    topic:
+      required: false
+      example: nature
+      selector:
+        text:
