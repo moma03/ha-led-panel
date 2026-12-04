@@ -132,7 +132,8 @@ class LedPanelGalleryCard extends HTMLElement {
   }
 
   getCardSize() { return 8; }
-  getGridOptions() { return { columns: 12, rows: 8, min_columns: 6, min_rows: 5 }; }
+  // no `rows`: the sections view then sizes the card to its content instead of a fixed height
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
   set hass(hass) {
     this._hass = hass;

@@ -1,7 +1,7 @@
 """Constants for LED Panel."""
 
 DOMAIN = "led_panel"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 CONF_BASE_TOPIC = "base_topic"
 DEFAULT_BASE_TOPIC = "display"
