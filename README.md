@@ -82,4 +82,3 @@ The program's own controls are found via MQTT-discovered HA devices whose identi
 
 - Screenshots.
 - License: the owner has to choose one (no LICENSE file yet).
-- Replace `OWNER` in `manifest.json` documentation / issue tracker URLs.
