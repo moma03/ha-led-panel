@@ -75,7 +75,7 @@ const logEl = document.getElementById("log");
 const log = (...a) => { logEl.textContent = a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ") + "\n" + logEl.textContent; };
 
 // ---- fake data ----
-const P_ = (id) => `previews/${id}.webp`;
+const P_ = (id) => id.includes(".") ? `previews/${id}` : `previews/${id}.webp`;
 const T = (topic, program, sub, name, img, device_id = null) => ({
   key: sub ? `${program}/${sub}` : program, program, subprogram: sub, name, topic,
   has_preview: !!img, preview_hash: img ? "h_" + img : null, preview_url: img ? P_(img) + "?v=1" : null, device_id,
@@ -97,6 +97,11 @@ const state = {
     T("motion", "art_motion", "tunnel", "Tunnel", "tunnel"),
     T("motion", "art_motion", "warp", "Warp", "warp"),
     T("info", "stellwerk", null, "Stellwerk", "stellwerk"),
+    { ...T("info", "newtrainboard", null, "Train Departure Board", "trainboard.png"),
+      options: [{ id: "8005708", name: "Steinheim (Westf)" }, { id: "8000297", name: "Paderborn Hbf" }, { id: "8002549", name: "Hamburg Hbf" }] },
+    { ...T("info", "hvv_display", null, "HVV U-Bahn", "hvv.png"),
+      options: [{ id: "barmbek", name: "Barmbek" }, { id: "schlump", name: "Schlump" }] },
+    T("info", "darts_display", null, "Darts Scoreboard", null),
     T("tools", "test_pattern", null, "Test pattern", "test_pattern"),
     T("tools", "panel_test", null, "Panel test", null),
     T(null, "topo", null, "Topo", "topo"),

@@ -78,13 +78,14 @@ ha-icon { --mdc-icon-size: 20px; display: inline-flex; }
 .cfg { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border-radius: 50%;
   background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
 .cfg:focus-visible { outline-color: #fff; }
-.pick { position: absolute; top: 6px; left: 6px; max-width: calc(100% - 54px); height: 36px; display: flex;
-  align-items: center; gap: 2px; padding: 0 6px 0 8px; border-radius: 18px; background: rgba(0,0,0,.55); color: #fff; }
-.pick ha-icon { --mdc-icon-size: 16px; flex: none; }
-.pick select { appearance: none; -webkit-appearance: none; min-width: 0; border: 0; background: transparent; color: inherit;
-  font: inherit; font-size: 13px; padding: 0 2px; cursor: pointer; text-overflow: ellipsis; outline: none; }
-.pick select option { color: #000; }
-.pick:focus-within { outline: 2px solid #fff; }
+.pick { position: relative; display: flex; align-items: center; margin: -2px 0 0; color: var(--secondary-text-color); }
+.pick select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; height: 28px; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; font: inherit; font-size: 13px; padding: 0 22px 0 2px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick select:hover { color: var(--primary-text-color); }
+.pick select:focus-visible { outline: 2px solid var(--primary-color); }
+.pick select option { color: var(--primary-text-color); background: var(--card-background-color, #fff); }
+.pick ha-icon { position: absolute; right: 0; --mdc-icon-size: 18px; pointer-events: none; }
 .empty { padding: 28px 16px; text-align: center; color: var(--secondary-text-color); font-size: 14px; }
 
 .sethead { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 4px; border-top: 1px solid var(--divider-color); }
@@ -367,7 +368,7 @@ class LedPanelGalleryCard extends HTMLElement {
       const starting = (pend === t.key) || (isCur && (d.status === "STARTING"));
       const img = t.preview_url ? `<img src="${esc(t.preview_url)}" alt="" loading="lazy">` : `<span class="nop">no preview yet</span>`;
       const choice = this._choice(t);
-      const pick = t.options && t.options.length ? `<label class="pick"><ha-icon icon="mdi:map-marker"></ha-icon><select data-key="${esc(t.key)}" aria-label="${esc(t.name)}: choose">${
+      const pick = t.options && t.options.length ? `<label class="pick"><select data-key="${esc(t.key)}" aria-label="${esc(t.name)}: choose">${
         t.options.map((o) => `<option value="${esc(o.id)}" ${o.id === choice ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select><ha-icon icon="mdi:chevron-down"></ha-icon></label>` : "";
       return `<div class="tile ${running ? "running" : ""} ${starting && !running ? "starting" : ""}">
         <button class="start" data-act="start" data-key="${esc(t.key)}" aria-label="Start ${esc(t.name)}">
@@ -405,7 +406,7 @@ class LedPanelGalleryCard extends HTMLElement {
     const rows = Math.max(1, Number(this._config.rows) || 2);
     const cols = 2;
     const count = grid.children.length;
-    const h = first.offsetHeight;
+    const h = Math.max(...[...grid.children].map((el) => el.offsetHeight));
     if (!h) return;
     const cs = getComputedStyle(sc);
     const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
