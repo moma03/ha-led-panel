@@ -52,11 +52,15 @@ Features: power On/Off, now playing with Stop / Shuffle (current tab) / Settings
 and a per-program settings view listing the entities of that program's own HA device (sliders, selects,
 text, switches, buttons, sensors) with a link to the device page.
 
+A hub program marked `gallery: picker` (e.g. a departure board whose subprograms are stations) is one tile
+with a picker on it: choose the station there, tap the tile to start it; changing the station of what is
+playing switches to it right away.
+
 ## Services
 
 | Service | Fields | Behaviour |
 |---|---|---|
-| `led_panel.start` | `program`, `subprogram` (optional) | Powers on first if needed (waits up to 90 s for `IDLE`), then starts |
+| `led_panel.start` | `program`, `subprogram` (optional) | Powers on first if needed (waits up to 90 s for `IDLE`), then starts. A picker program without `subprogram` starts its first option |
 | `led_panel.stop` | - | Stops the running program |
 | `led_panel.power_on` | - | Powers the wall on |
 | `led_panel.power_off` | - | Shuts the wall down (hub `shutdown`) |

@@ -105,3 +105,34 @@ def test_find_program_device():
     assert catalog.find_program_device("hvv_display", devs) == "r2"
     assert catalog.find_program_device("fire", devs) is None
     assert catalog.find_program_device("hv", devs) is None
+
+
+PICKER = json.dumps([
+    {"id": "trains", "name": "Trains", "topic": "info", "gallery": "picker",
+     "preview": "display/preview/trains", "preview_hash": "x", "preview_type": "image/webp",
+     "subprograms": [{"id": "8000297", "name": "Paderborn Hbf"}, {"id": "8002549", "name": "Hamburg Hbf"}]},
+    {"id": "art", "name": "Art", "subprograms": [{"id": "fire", "name": "Fire"}]},
+])
+
+
+def test_picker_program_is_one_tile():
+    tiles = catalog.parse_catalog(PICKER)
+    assert [t["key"] for t in tiles] == ["trains", "art/fire"]
+    trains = tiles[0]
+    assert trains["subprogram"] is None and trains["preview"] == "display/preview/trains"
+    assert [o["name"] for o in trains["options"]] == ["Paderborn Hbf", "Hamburg Hbf"]
+    assert "options" not in tiles[1]
+
+
+def test_find_tile_and_defaults():
+    tiles = catalog.parse_catalog(PICKER)
+    assert catalog.find_tile(tiles, "trains", "8002549")["key"] == "trains"
+    assert catalog.find_tile(tiles, "trains", None)["key"] == "trains"
+    assert catalog.find_tile(tiles, "trains", "nope") is None
+    assert catalog.find_tile(tiles, "art", "fire")["key"] == "art/fire"
+    assert catalog.find_tile(tiles, "art", None) is None
+    assert catalog.default_subprogram(tiles[0]) == "8000297"
+    assert catalog.default_subprogram(tiles[1]) == "fire"
+    assert catalog.default_subprogram(tiles[0], random.Random(1), pick_random=True) in {"8000297", "8002549"}
+    assert catalog.current_tile_key(tiles, "trains", "8002549") == "trains"
+    assert catalog.current_tile_key(tiles, None, None) is None

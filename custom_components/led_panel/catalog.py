@@ -11,6 +11,8 @@ from typing import Any
 DEFAULT_TOPIC_ORDER = ["nature", "patterns", "motion", "info", "tools"]
 TOPIC_LABELS = {"motion": "Space"}
 OTHER_TOPIC = "other"
+# Hub program option `gallery: picker`: one tile, its subprograms picked on it.
+GALLERY_PICKER = "picker"
 
 # Hub states (led_controller/commands.py)
 OFF_STATES = {"OFF", "SHUTTING_DOWN"}
@@ -60,12 +62,45 @@ def parse_catalog(payload: str | bytes | None) -> list[dict[str, Any]]:
             continue
         pid = prog["id"]
         subs = [s for s in (prog.get("subprograms") or []) if isinstance(s, dict) and _opt_str(s.get("id"))]
-        if subs:
+        if subs and prog.get("gallery") == GALLERY_PICKER:
+            tile = _tile(pid, None, prog, prog)
+            tile["options"] = [{"id": s["id"], "name": _opt_str(s.get("name")) or s["id"]} for s in subs]
+            tiles.append(tile)
+        elif subs:
             for sub in subs:
                 tiles.append(_tile(pid, sub["id"], sub, prog))
         else:
             tiles.append(_tile(pid, None, prog, prog))
     return tiles
+
+
+def find_tile(tiles: Iterable[dict], program: str, subprogram: str | None) -> dict | None:
+    """The tile that starts program/subprogram: a picker tile covers all its options."""
+    for tile in tiles:
+        if tile["program"] != program:
+            continue
+        options = tile.get("options")
+        if options is not None:
+            if subprogram is None or any(o["id"] == subprogram for o in options):
+                return tile
+        elif tile["subprogram"] == subprogram:
+            return tile
+    return None
+
+
+def default_subprogram(tile: dict, rng: random.Random | None = None, pick_random: bool = False) -> str | None:
+    """Subprogram to start a tile with: its own, else the first (or a random) option."""
+    options = tile.get("options")
+    if not options:
+        return tile["subprogram"]
+    return (rng or random).choice(options)["id"] if pick_random else options[0]["id"]
+
+
+def current_tile_key(tiles: Iterable[dict], program: str | None, subprogram: str | None) -> str | None:
+    if not program:
+        return None
+    tile = find_tile(tiles, program, subprogram)
+    return tile["key"] if tile else tile_key(program, subprogram)
 
 
 def _tile(pid: str, sid: str | None, item: dict, parent: dict) -> dict[str, Any]:

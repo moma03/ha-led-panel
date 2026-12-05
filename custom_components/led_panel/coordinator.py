@@ -160,6 +160,7 @@ class LedPanelCoordinator:
                 "preview_hash": preview[2] if preview else None,
                 "preview_url": sign(f"/api/led_panel/preview/{tile['key']}?v={preview[2]}") if preview else None,
                 "device_id": device_ids.get(tile["program"]),
+                "options": tile.get("options"),
             })
         return {
             "tiles": out,
@@ -211,9 +212,8 @@ class LedPanelCoordinator:
         await self._publish("start", {"program": program, "subprogram": subprogram})
 
     async def async_shuffle(self, topic: str | None = None) -> None:
-        cur = catalog.tile_key(self.current["program"], self.current["subprogram"]) \
-            if self.current["program"] else None
+        cur = catalog.current_tile_key(self.tiles, self.current["program"], self.current["subprogram"])
         tile = catalog.pick_shuffle(self.tiles, topic, cur)
         if tile is None:
             raise ServiceValidationError("No program available to shuffle")
-        await self.async_start_program(tile["program"], tile["subprogram"])
+        await self.async_start_program(tile["program"], catalog.default_subprogram(tile, pick_random=True))

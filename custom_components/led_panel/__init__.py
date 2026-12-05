@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
-from . import websocket_api
+from . import catalog, websocket_api
 from .const import CARD_FILENAME, CARD_URL, CONF_BASE_TOPIC, DEFAULT_BASE_TOPIC, DOMAIN, VERSION
 from .coordinator import LedPanelCoordinator
 from .http_view import PreviewView
@@ -68,8 +68,11 @@ def _register_services(hass: HomeAssistant) -> None:
     async def start(call: ServiceCall) -> None:
         c = coord()
         program, sub = call.data["program"], call.data.get("subprogram")
-        if c.tiles and not any(t["program"] == program and t["subprogram"] == sub for t in c.tiles):
+        tile = catalog.find_tile(c.tiles, program, sub)
+        if c.tiles and tile is None:
             raise ServiceValidationError(f"Unknown program {program}/{sub or ''}")
+        if sub is None and tile is not None:
+            sub = catalog.default_subprogram(tile)
         await c.async_start_program(program, sub)
 
     async def stop(call: ServiceCall) -> None:

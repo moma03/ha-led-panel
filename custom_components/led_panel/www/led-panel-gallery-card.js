@@ -78,6 +78,13 @@ ha-icon { --mdc-icon-size: 20px; display: inline-flex; }
 .cfg { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border-radius: 50%;
   background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
 .cfg:focus-visible { outline-color: #fff; }
+.pick { position: absolute; top: 6px; left: 6px; max-width: calc(100% - 54px); height: 36px; display: flex;
+  align-items: center; gap: 2px; padding: 0 6px 0 8px; border-radius: 18px; background: rgba(0,0,0,.55); color: #fff; }
+.pick ha-icon { --mdc-icon-size: 16px; flex: none; }
+.pick select { appearance: none; -webkit-appearance: none; min-width: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; font-size: 13px; padding: 0 2px; cursor: pointer; text-overflow: ellipsis; outline: none; }
+.pick select option { color: #000; }
+.pick:focus-within { outline: 2px solid #fff; }
 .empty { padding: 28px 16px; text-align: center; color: var(--secondary-text-color); font-size: 14px; }
 
 .sethead { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 4px; border-top: 1px solid var(--divider-color); }
@@ -113,6 +120,7 @@ class LedPanelGalleryCard extends HTMLElement {
     this._pending = null; // {key, at}
     this._lastKey = null;
     this._urlCache = {};
+    this._picked = {};
     this._unsub = null;
     this._conn = null;
     this._subscribing = false;
@@ -209,7 +217,20 @@ class LedPanelGalleryCard extends HTMLElement {
 
   // ---- helpers ----------------------------------------------------------
 
-  _key(p, s) { return s ? `${p}/${s}` : p; }
+  _key(p, s) {
+    if (s && this._data && (this._data.tiles || []).some((t) => t.key === p && t.options)) return p;
+    return s ? `${p}/${s}` : p;
+  }
+  // option picked on a picker tile: the user's choice, else what runs, else the first
+  _choice(t) {
+    if (!t.options || !t.options.length) return t.subprogram;
+    const ids = t.options.map((o) => o.id);
+    const mine = this._picked[t.key];
+    if (mine && ids.includes(mine)) return mine;
+    const cur = this._data && this._data.current;
+    if (cur && cur.program === t.program && ids.includes(cur.subprogram)) return cur.subprogram;
+    return ids[0];
+  }
   _tile(key) { return key && this._data ? (this._data.tiles || []).find((t) => t.key === key) : null; }
   _call(domain, service, data) {
     if (!this._hass) return Promise.resolve();
@@ -258,6 +279,7 @@ class LedPanelGalleryCard extends HTMLElement {
         <div class="main"></div>
       </ha-card>`;
     this.shadowRoot.addEventListener("click", (e) => this._onClick(e));
+    this.shadowRoot.addEventListener("change", (e) => this._onPick(e));
   }
 
   _render() {
@@ -298,7 +320,11 @@ class LedPanelGalleryCard extends HTMLElement {
     if (running && tile) label = "Now playing";
     else if (starting) label = "Starting";
     else if (tile) label = "Last played";
-    const name = tile ? tile.name : "Nothing playing";
+    let name = tile ? tile.name : "Nothing playing";
+    if (tile && tile.options && d.current && d.current.program === tile.program) {
+      const opt = tile.options.find((o) => o.id === d.current.subprogram);
+      if (opt) name += ` · ${opt.name}`;
+    }
     const thumb = tile && tile.preview_url ? `<img src="${esc(tile.preview_url)}" alt="">` : `<span class="nop">${tile ? "no preview" : ""}</span>`;
     const topic = this._topic;
     const html = `
@@ -340,11 +366,15 @@ class LedPanelGalleryCard extends HTMLElement {
       const running = isCur && d.status === "RUNNING";
       const starting = (pend === t.key) || (isCur && (d.status === "STARTING"));
       const img = t.preview_url ? `<img src="${esc(t.preview_url)}" alt="" loading="lazy">` : `<span class="nop">no preview yet</span>`;
+      const choice = this._choice(t);
+      const pick = t.options && t.options.length ? `<label class="pick"><ha-icon icon="mdi:map-marker"></ha-icon><select data-key="${esc(t.key)}" aria-label="${esc(t.name)}: choose">${
+        t.options.map((o) => `<option value="${esc(o.id)}" ${o.id === choice ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select><ha-icon icon="mdi:chevron-down"></ha-icon></label>` : "";
       return `<div class="tile ${running ? "running" : ""} ${starting && !running ? "starting" : ""}">
         <button class="start" data-act="start" data-key="${esc(t.key)}" aria-label="Start ${esc(t.name)}">
           <span class="img">${img}</span>
           <span class="name">${running ? '<span class="dot"></span>' : ""}<span class="t">${esc(t.name)}</span></span>
         </button>
+        ${pick}
         <button class="cfg" data-act="settings" data-key="${esc(t.key)}" aria-label="Settings for ${esc(t.name)}"><ha-icon icon="mdi:tune-variant"></ha-icon></button>
       </div>`;
     }).join("");
@@ -570,13 +600,30 @@ class LedPanelGalleryCard extends HTMLElement {
     this._render();
   }
 
+  _onPick(e) {
+    const sel = e.target;
+    if (!sel.matches || !sel.matches(".pick select")) return;
+    const t = this._tile(sel.dataset.key);
+    if (!t) return;
+    this._picked[t.key] = sel.value;
+    const d = this._data;
+    // switching the station of what is playing restarts it there; otherwise just remember it
+    if (d && d.status === "RUNNING" && d.current && d.current.program === t.program && d.current.subprogram !== sel.value) {
+      this._start(t.key);
+    } else {
+      this._sig.main = null;
+      this._render();
+    }
+  }
+
   _start(key) {
     const t = this._tile(key);
     if (!t) return;
     this._pending = { key, at: Date.now() };
     this._render();
     const data = { program: t.program };
-    if (t.subprogram) data.subprogram = t.subprogram;
+    const sub = this._choice(t);
+    if (sub) data.subprogram = sub;
     this._call("led_panel", "start", data).catch(() => { this._pending = null; this._render(); });
   }
 }
